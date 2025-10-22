@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Upload SKI Files</title>
+</head>
+<body>
+  <h2>Upload CSV & ZIP untuk SKI</h2>
+  <form id="uploadForm" enctype="multipart/form-data">
+    <label>CSV File:</label><br>
+    <input type="file" name="csv_file" accept=".csv" required><br><br>
+    
+    <label>ZIP File (Dokumen PDF):</label><br>
+    <input type="file" name="zip_file" accept=".zip" required><br><br>
+    
+    <button type="submit">Upload</button>
+  </form>
+
+  <hr>
+  <h3>📊 Preview Data CSV</h3>
+  <div id="csvPreview">Belum ada data yang diunggah.</div>
+
+  <h3>🗂️ Preview ZIP</h3>
+  <div id="zipPreview">Belum ada file zip yang diunggah.</div>
+
+  <button id="runBtn" style="margin-top:20px;">Run Bot Automation</button>
+
+  <script>
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const res = await fetch("/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      alert(data.message || data.error);
+
+      // Tampilkan preview otomatis setelah upload
+      loadPreview();
+    });
+
+    async function loadPreview() {
+      const res = await fetch("/file-preview");
+      const data = await res.json();
+
+      if (data.error) {
+        document.getElementById("csvPreview").innerText = data.error;
+        return;
+      }
+
+      // Tampilkan preview CSV
+      let html = `<b>File CSV:</b> ${data.csv_name}<br><table border="1" cellpadding="5"><tr>`;
+      const keys = Object.keys(data.preview_data[0] || {});
+      keys.forEach(k => html += `<th>${k}</th>`);
+      html += "</tr>";
+
+      data.preview_data.forEach(row => {
+        html += "<tr>";
+        keys.forEach(k => html += `<td>${row[k]}</td>`);
+        html += "</tr>";
+      });
+      html += "</table>";
+      document.getElementById("csvPreview").innerHTML = html;
+
+      // Tampilkan ZIP
+      document.getElementById("zipPreview").innerHTML = `<b>File ZIP:</b> ${data.zip_name}`;
+    }
+
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      const res = await fetch("/run-bot", { method: "POST" });
+      const data = await res.json();
+      alert(data.message);
+    });
+
+    // Auto load saat halaman dibuka
+    loadPreview();
+  </script>
+</body>
+</html>

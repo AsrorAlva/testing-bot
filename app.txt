@@ -1,0 +1,83 @@
+from flask import Flask, render_template, request, redirect, url_for, jsonify
+from dotenv import load_dotenv
+import os
+import pandas as pd
+import mysql.connector
+from mysql.connector import Error
+
+load_dotenv()
+
+app =Flask(__name__)
+app.config['UPLOAD_FOLDER'] = os.getenv('UPLOAD_FOLDER');
+app.config['CSV_FOLDER'] = os.getenv('CSV_FOLDER');
+app.config['ZIP_FOLDER'] = os.getenv('ZIP_FOLDER');
+
+os.makedirs(app.config['CSV_FOLDER'], exist_ok=True)
+os.makedirs(app.config['ZIP_FOLDER'], exist_ok=True)
+
+# Database Connection
+def get_db_connetion():
+    try:
+        conn = mysql.connector.connect(
+            host=os.getenv('DB_HOST'),
+            user=os.getenv('DB_USER'),
+            password=os.getenv('PASSWORD'),
+            database=os.getenv('DB_NAME')
+        )
+        return conn
+    except Error as e:
+        print(f"Database gabisa connect bos: {e}")
+        return None
+    
+@app.route("/")
+def index():
+    return render_template('index.html')
+
+@app.route("/upload", methods=["POST"])
+def upload_file():
+    csv_file = request.files.get('csv_file')
+    zip_file = request.files.get('zip_file')
+    
+    if not csv_file or not zip_file:
+        return jsonify({'Error' : "Both CSV and ZIP files are required"}), 400
+    
+    csv_file = os.path.join(app.config['CSV_FOLDER'], csv_file.filename)
+    zip_file = os.path.join(app.config['ZIP_FILE'], zip_file.filename)
+    
+    csv_file.save(csv_path)
+    zip_file.save(zip_path)
+    
+    # Parse data
+    try:
+        df = pd.read_csv(csv_path)
+        print(f"CSV Content Preview:\n{df.head()}")
+    except Exception as e:
+        return jsonify({'Error' : f"CSV parsing error : {e}"}), 400
+    
+    # Simpan ke MySQL
+    conn = get_db_connection()
+    if conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO uploads (csv_name, zip_name) VALUES (%s, %s)",
+            (csv_file.filename, zip_file.filename)
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+    else:
+        return jsonify({'error': 'Failed to connect to database'}), 500
+
+    return jsonify({'message': 'Files uploaded and saved to database successfully'})
+
+@app.route("/run-bot", methods=["POST"])
+def run_bot():
+    
+    
+    return jsonify({'message' : 'Bot Automation Started!'})
+
+
+if __name__ == "__main__":
+    app.run(port=int(os.getenv('PORT', 5001)), debug=True)
+    
+
